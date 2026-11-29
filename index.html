@@ -1086,7 +1086,7 @@ table.roi-sub{width:100%;margin-top:8px} table.roi-sub th{font-size:10px} table.
     <section>
       <div class="sec-head"><div><div class="eyebrow">Transaksi</div><h2 id="finTxTitle">Semua transaksi</h2>
         <p>Terbaru di atas. Saldo dihitung dari semua transaksi sampai baris itu, termasuk yang tidak tampil karena filter. Mutasi rekening bisa ditambah dari screenshot halaman Transaksi aplikasi bank (boleh beberapa sekaligus, urut dari yang terbaru); transaksi yang tanggal dan nominalnya sudah ada otomatis dilewati.</p></div>
-        <div class="controls"><span class="upd-st" id="bankShotSt" role="status" aria-live="polite"></span><label class="btn primary" for="bankShotIn" style="cursor:pointer">📷 Tambah dari screenshot mutasi</label><input type="file" id="bankShotIn" accept="image/*" multiple hidden></div></div>
+        <div class="controls"><span class="upd-st" id="bankShotSt" role="status" aria-live="polite"></span><label class="btn primary" for="bankShotIn" style="cursor:pointer">📷 Tambah dari screenshot mutasi</label><input type="file" id="bankShotIn" accept="image/*" multiple hidden><label class="btn" for="ornaXlsIn" style="cursor:pointer" title="Export pesanan dari admin ORNA Store (.xlsx). Pesanan lunas ditambahkan; yang sudah ada, tes, atau kedaluwarsa dilewati">📊 Tambah dari Excel ORNA Store</label><input type="file" id="ornaXlsIn" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div></div>
       <div class="panel"><div class="tbl-wrap" style="max-height:620px;margin-top:0;border-top:0"><table id="finTable"></table></div><datalist id="feCats"></datalist></div>
     </section>
     <section>
@@ -3412,6 +3412,23 @@ function ornaOrdersImport(S,srcName){
   }
   return {add,ids,skip,tes,src:srcName};
 }
+async function ornaOrdersApply(oi,msg){
+  for(const [c,dir] of [['Penjualan Robux ORNAStore','in'],['Jasa Custom UGC','in'],['Penjualan UGC Roblox','in'],['Joki Avatar','in'],['Bagian Seller','out']])
+    if(oi.add.some(t=>t[1]===c)&&!BOOK.cats.some(x=>x[0]===c)) BOOK.cats.push([c,dir]);
+  BOOK.tx.push(...oi.add); BOOK.ordIds=[...(Array.isArray(BOOK.ordIds)?BOOK.ordIds:[]),...oi.ids].slice(-5000);
+  BOOK.src={...(BOOK.src||{}),at:Date.now()}; RECS.book=BOOK; finSel={m:'',c:''}; renderFin();
+  const rin=oi.add.reduce((s,t)=>s+t[3],0);
+  const txt=`<b>${fmt(oi.ids.length)} pesanan ORNA Store</b> ditambahkan ke pembukuan (${Rp(rin)})`+(oi.skip?` · ${fmt(oi.skip)} sudah ada, dilewati`:'')+(oi.tes?` · ${fmt(oi.tes)} pesanan tes dilewati`:'')+'.';
+  if(!oi.add.length){ msg(txt,'ok'); return; }
+  msg(txt+' Menyimpan…','info'); await saveRecords(); msg(txt,'ok'); }
+$('ornaXlsIn')&&$('ornaXlsIn').addEventListener('change',async e=>{ const file=e.target.files[0]; e.target.value=''; if(!file) return;
+  const st=$('bankShotSt'), msg=(t)=>{ st.innerHTML=t; };
+  if(!/\.xlsx$/i.test(file.name)){ msg('Pilih file .xlsx dari admin ORNA Store.'); return; }
+  if(typeof DecompressionStream!=='function'){ msg('Browser ini belum bisa membaca .xlsx.'); return; }
+  msg('Membaca file…');
+  try{ const oi=ornaOrdersImport(xlsxSheets(await unzipAll(file)),file.name);
+    if(!oi){ msg('Sheet "Pesanan" dengan kolom Nomor, Tanggal lunas, Jenis, Detail, Uang masuk tidak ditemukan.'); return; }
+    await ornaOrdersApply(oi,msg); }catch(err){ msg(esc(err.message||String(err))); } });
 async function handleBookFile(file){
   if(!file) return; const msg=(t,c)=>{ const m=$('bkMsg'); m.className='dp-msg '+(c||''); m.innerHTML=t; };
   if(!/\.xlsx$/i.test(file.name)){ msg('Pilih file Database ORNA KUY (.xlsx).','err'); return; }
@@ -3420,16 +3437,7 @@ async function handleBookFile(file){
   try{
     const S=xlsxSheets(await unzipAll(file));
     const oi=ornaOrdersImport(S,file.name);
-    if(oi){
-      for(const [c,dir] of [['Penjualan Robux ORNAStore','in'],['Jasa Custom UGC','in'],['Penjualan UGC Roblox','in'],['Joki Avatar','in'],['Bagian Seller','out']])
-        if(oi.add.some(t=>t[1]===c)&&!BOOK.cats.some(x=>x[0]===c)) BOOK.cats.push([c,dir]);
-      BOOK.tx.push(...oi.add); BOOK.ordIds=[...(Array.isArray(BOOK.ordIds)?BOOK.ordIds:[]),...oi.ids].slice(-5000);
-      BOOK.src={...(BOOK.src||{}),at:Date.now()}; RECS.book=BOOK; finSel={m:'',c:''}; renderFin();
-      const rin=oi.add.reduce((s,t)=>s+t[3],0);
-      const txt=`<b>${fmt(oi.ids.length)} pesanan ORNA Store</b> ditambahkan ke pembukuan (${Rp(rin)})`+(oi.skip?` · ${fmt(oi.skip)} sudah ada, dilewati`:'')+(oi.tes?` · ${fmt(oi.tes)} pesanan tes dilewati`:'')+'.';
-      if(!oi.add.length){ msg(txt,'ok'); return; }
-      msg(txt+' Menyimpan…','info'); await saveRecords(); msg(txt,'ok'); return;
-    }
+    if(oi){ await ornaOrdersApply(oi,msg); return; }
     const nb=sheetsToBook(S,file.name,'xlsx'), mk=sheetsToMarketing(S);
     const sum=a=>a.tx.reduce((s,t)=>s+t[3]-t[4],0);
     nb.pending=PEND(); BOOK=nb; RECS.book=nb; finSel={m:'',c:''};
@@ -5321,6 +5329,6 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='20261127000222';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<!-- ORNA_BUILD='20261127000222' -->
+<script>(function(){var B='20261129203151';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<!-- ORNA_BUILD='20261129203151' -->
 </body></html>
