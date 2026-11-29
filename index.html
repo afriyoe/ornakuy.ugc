@@ -3401,7 +3401,7 @@ function ornaManualMatch(t,used){
     const mr=isRbxCat(m[1]); if(rb!==mr&&!['Lainnya','Pemasukan Lain'].includes(m[1])) continue;
     if(mr&&!/^Penjualan Robux(?: ORNAStore)?$/.test(m[1])) continue; // platform lain (VCGamers, dll.) bukan pesanan ORNA Store
     const dA=Math.abs(m[3]-t[3]), mn=mr?(rbxFind(m[2])||{}).n:0;
-    const ok=(rb&&n&&mn===n)||dA<1000; if(!ok) continue;
+    const ok=dA<1000||(rb&&n&&mn===n&&dA<=t[3]*0.02); if(!ok) continue; // R$ sama + rupiah beda ≤2%
     const sc=dA+dDiff2(m[0],t[0])*1e6; if(sc<bs){ bs=sc; best=m; } }
   return best;
 }
@@ -3426,19 +3426,19 @@ function ornaOrdersImport(S,srcName){
     const sel=iSel>=0?money(r[iSel]):0, by=iBy>=0?String(r[iBy]||'').trim():'';
     if(sel>0) add.push([d,'Bagian Seller',titleCase(`Bagian seller ${by&&!/^orna$/i.test(by)?by+' ':''}${jenis}`),0,sel]);
   }
-  // pesanan baru yang ternyata sudah dicatat manual: catatan manual diganti versi pesanan (nominal persis)
+  // pesanan yang sudah dicatat manual (sesuai mutasi) TIDAK ditambahkan lagi; catatan manual dipertahankan
   const used=new Set(), rep=[];
   for(const t of add){ if(t[1]==='Bagian Seller') continue; const m=ornaManualMatch(t,used); if(m){ used.add(m); rep.push([m,t]); } }
-  return {add,ids,skip,tes,src:srcName,rep};
+  const drop=new Set(rep.map(x=>x[1]));
+  return {add:add.filter(t=>!drop.has(t)),ids,skip,tes,src:srcName,rep};
 }
 async function ornaOrdersApply(oi,msg){
   for(const [c,dir] of [['Penjualan Robux ORNAStore','in'],['Jasa Custom UGC','in'],['Penjualan UGC Roblox','in'],['Joki Avatar','in'],['Bagian Seller','out']])
     if(oi.add.some(t=>t[1]===c)&&!BOOK.cats.some(x=>x[0]===c)) BOOK.cats.push([c,dir]);
-  if(oi.rep&&oi.rep.length){ const del=new Set(oi.rep.map(x=>x[0])); BOOK.tx=BOOK.tx.filter(t=>!del.has(t)); }
   BOOK.tx.push(...oi.add); BOOK.ordIds=[...(Array.isArray(BOOK.ordIds)?BOOK.ordIds:[]),...oi.ids].slice(-5000);
   BOOK.src={...(BOOK.src||{}),at:Date.now()}; RECS.book=BOOK; finSel={m:'',c:''}; renderFin();
   const rin=oi.add.reduce((s,t)=>s+t[3],0);
-  const txt=`<b>${fmt(oi.ids.length)} pesanan ORNA Store</b> ditambahkan ke pembukuan (${Rp(rin)})`+(oi.skip?` · ${fmt(oi.skip)} sudah ada, dilewati`:'')+(oi.tes?` · ${fmt(oi.tes)} pesanan tes dilewati`:'')+(oi.rep&&oi.rep.length?` · ${fmt(oi.rep.length)} catatan manual yang sama diganti versi pesanan (nominal persis)`:'')+'.';
+  const txt=`<b>${fmt(oi.ids.length)} pesanan ORNA Store</b> ditambahkan ke pembukuan (${Rp(rin)})`+(oi.skip?` · ${fmt(oi.skip)} sudah ada, dilewati`:'')+(oi.tes?` · ${fmt(oi.tes)} pesanan tes dilewati`:'')+(oi.rep&&oi.rep.length?` · ${fmt(oi.rep.length)} sudah dicatat manual, dilewati`:'')+'.';
   if(!oi.add.length){ msg(txt,'ok'); return; }
   msg(txt+' Menyimpan…','info'); await saveRecords(); msg(txt,'ok'); }
 $('ornaDupBtn')&&$('ornaDupBtn').addEventListener('click',async()=>{ const st=$('bankShotSt');
@@ -3446,10 +3446,10 @@ $('ornaDupBtn')&&$('ornaDupBtn').addEventListener('click',async()=>{ const st=$(
   for(const t of BOOK.tx.filter(t=>t&&t[3]>0&&isOrnaImp(t[2])).sort((a,b)=>a[0]<b[0]?-1:1)){ const m=ornaManualMatch(t,used); if(m){ used.add(m); pairs.push([m,t]); } }
   if(!pairs.length){ st.innerHTML='Tidak ada yang dobel. ✓'; return; }
   const ln=pairs.map(([m,t])=>`${m[0]}  ${m[2]} (${Rp(m[3])})\n   = ${t[0]}  ${t[2]} (${Rp(t[3])})`);
-  if(!confirm(`Ketemu ${pairs.length} catatan manual yang sama dengan pesanan ORNA Store:\n\n${ln.slice(0,12).join('\n')}${ln.length>12?`\n…dan ${ln.length-12} lagi`:''}\n\nHapus catatan manualnya? (versi pesanan dengan nominal persis disimpan)`)){ st.innerHTML=`${pairs.length} kemungkinan dobel, tidak dihapus.`; return; }
-  const del=new Set(pairs.map(x=>x[0])); BOOK.tx=BOOK.tx.filter(t=>!del.has(t));
+  if(!confirm(`Ketemu ${pairs.length} catatan manual yang sama dengan pesanan ORNA Store:\n\n${ln.slice(0,12).join('\n')}${ln.length>12?`\n…dan ${ln.length-12} lagi`:''}\n\nHapus baris dari file ORNA Store? (catatan manual dipertahankan)`)){ st.innerHTML=`${pairs.length} kemungkinan dobel, tidak dihapus.`; return; }
+  const del=new Set(pairs.map(x=>x[1])); BOOK.tx=BOOK.tx.filter(t=>!del.has(t));
   BOOK.src={...(BOOK.src||{}),at:Date.now()}; RECS.book=BOOK; renderFin();
-  st.innerHTML=`${pairs.length} catatan dobel dihapus. Menyimpan…`; await saveRecords(); st.innerHTML=`<b>${pairs.length} catatan dobel dihapus.</b>`; });
+  st.innerHTML=`${pairs.length} baris dobel dari file ORNA Store dihapus. Menyimpan…`; await saveRecords(); st.innerHTML=`<b>${pairs.length} baris dobel dari file ORNA Store dihapus.</b>`; });
 $('ornaXlsIn')&&$('ornaXlsIn').addEventListener('change',async e=>{ const file=e.target.files[0]; e.target.value=''; if(!file) return;
   const st=$('bankShotSt'), msg=(t)=>{ st.innerHTML=t; };
   if(!/\.xlsx$/i.test(file.name)){ msg('Pilih file .xlsx dari admin ORNA Store.'); return; }
@@ -5358,6 +5358,6 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='20261129215901';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<!-- ORNA_BUILD='20261129215901' -->
+<script>(function(){var B='20261129221218';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<!-- ORNA_BUILD='20261129221218' -->
 </body></html>
