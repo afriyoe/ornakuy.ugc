@@ -5220,10 +5220,10 @@ async function shLoad(reload){
 async function botImport(){ if(window.claude||!RECS||!Array.isArray(RECS.mk)) return; let j=null;
   try{ const r=await fetch('tiktok-bot/postingan.json?'+Date.now(),{cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){} if(!j||!Array.isArray(j.posts)) return;
   if(!RECS.int) RECS.int={at:Date.now(),posts:[]}; const I=INT(), mk=new Map(); RECS.mk.forEach(x=>{ const t=parseTikTok(x.url||''); if(t) mk.set(t.pid,x); });
-  let add=0,upd=0; const beda=(q,b)=>['v','l','c','s','sv'].some(k=>(+q[k]||0)!==(+b[k]||0)), S=b=>({v:b.v,l:b.l,c:b.c,s:b.s,sv:b.sv,upd:j.at});
+  let add=0,upd=0; const K=['v','l','c','s','sv'], beda=(q,b)=>K.some(k=>b[k]!=null&&(+q[k]||0)!==(+b[k]||0)), S=b=>{ const o={upd:j.at}; K.forEach(k=>{ if(b[k]!=null) o[k]=+b[k]; }); return o; }, Z={v:0,l:0,c:0,s:0,sv:0};
   for(const b of j.posts){ const t=parseTikTok(b.url); if(!t) continue;
-    if(b.int){ const q=I.posts.find(p=>p.id===b.id); if(q){ if(beda(q,b)){ Object.assign(q,S(b)); upd++; } } else { I.posts.push({id:b.id,type:t.type,t:b.t,url:b.url,cap:b.cap||'',acc:b.u,...S(b)}); add++; } }
-    else { const q=mk.get(b.id); if(q){ if(beda(q,b)){ Object.assign(q,S(b)); upd++; } } else { const p={id:uid(),ts:Date.now(),d:t.d||todayWIB(),u:t.u,url:b.url,note:'Endorse · '+(t.type==='video'?'video':'foto slide'),...S(b)}; RECS.mk.push(p); mk.set(b.id,p); add++; } } }
+    if(b.int){ const q=I.posts.find(p=>p.id===b.id); if(q){ if(beda(q,b)){ Object.assign(q,S(b)); upd++; } } else { I.posts.push({id:b.id,type:t.type,t:b.t,url:b.url,cap:b.cap||'',acc:b.u,...Z,...S(b)}); add++; } }
+    else { const q=mk.get(b.id); if(q){ if(beda(q,b)){ Object.assign(q,S(b)); upd++; } } else { const p={id:uid(),ts:Date.now(),d:t.d||todayWIB(),u:t.u,url:b.url,note:'Endorse · '+(t.type==='video'?'video':'foto slide'),...Z,...S(b)}; RECS.mk.push(p); mk.set(b.id,p); add++; } } }
   if(!add&&!upd) return; INT(); try{ renderMk(); }catch(e){}
   const tx=`🤖 Bot TikTok: ${add} postingan baru, ${upd} statistik diperbarui`; try{ linkMsg('mkLinkMsg',tx,'var(--good)'); }catch(e){}
   await saveRecords(); }
@@ -5391,6 +5391,6 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='20261203223848';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<!-- ORNA_BUILD='20261203223848' -->
+<script>(function(){var B='20261203225203';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<!-- ORNA_BUILD='20261203225203' -->
 </body></html>
