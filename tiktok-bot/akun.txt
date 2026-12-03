@@ -1,0 +1,20 @@
+# Akun TikTok yang dipantau bot (satu per baris). Akun berakhiran .roblox = internal (semua postingan diambil).
+# Kreator lain = eksternal (hanya postingan yang captionnya menyebut ORNA KUY / ornakuy).
+moochinkies
+tenzcards
+hayraniaa
+codefreenanatt
+linlinaelins
+euforiavibes_
+harumikoutarou
+biyunglee
+zerosevents
+tokyo.outfitideas
+violetaaa_vio
+myy_lysa
+pweetyx
+ornakuy.roblox
+street.roblox
+dropfit.roblox
+jokiava.roblox
+ranugc.roblox

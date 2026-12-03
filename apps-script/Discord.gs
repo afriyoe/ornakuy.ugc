@@ -3,6 +3,7 @@
 // Pasang:
 // 1. Project Settings (ikon ⚙) → Script properties → Add: DISCORD_BOT_TOKEN = token bot (jangan dibagikan ke siapa pun).
 // 2. Pilih fungsi pasangDiscord → Run (sekali saja, izinkan akses). Setelah itu otomatis cek tiap 10 menit.
+// Pesan dari bot GitHub ORNA (webhook) membawa angka: link view like komentar share save.
 // Pesan dari bot notifikasi (PingSync, FreshTok, dll.) ikut dibaca.
 // Di Discord: ✅ masuk · 🔁 sudah ada · ❌ tidak menyebut ORNA KUY · ⚠️ link tidak bisa dibaca
 
@@ -41,12 +42,14 @@ function cekDiscordLinks() {
       const links = [...new Set(teks.match(/https?:\/\/(?:www\.|vt\.|vm\.|m\.)?tiktok\.com\/[^\s<>)"']+/gi) || [])];
       if (!links.length) return;
       let tanda = '';
+      const dariBot = !!m.webhook_id;   // dari bot GitHub ORNA (sudah disaring ORNA KUY, membawa angka statistik)
       links.forEach(raw => {
-        const p = postInfo_(raw, m);
+        const esc = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), mn = (m.content || '').match(new RegExp(esc + '\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)'));
+        const p = postInfo_(raw, m, mn ? mn.slice(1, 6).map(Number) : null);
         if (!p) { tanda = tanda || '⚠️'; return; }
         if (ada.has(p.id)) { tanda = tanda || '🔁'; return; }
         const internal = /\.roblox$/.test(p.user) || akunInt.has(p.user);
-        if (!internal && !TT_MENTION.test(p.cap)) { tanda = tanda || '❌'; return; }
+        if (!internal && !dariBot && !TT_MENTION.test(p.cap)) { tanda = tanda || '❌'; return; }
         const S = [p.v, p.l, p.c, p.s, p.sv, p.v ? (p.l + p.c + p.s + p.sv) / p.v : 0];
         const jenis = p.foto ? 'Foto slide' : 'Video', d = new Date(p.t * 1000);
         if (internal) I.push([Utilities.formatDate(d, TT_ZONA, 'yyyy-MM-dd HH:mm'), '@' + p.user, negara.get(p.user) || '', jenis, p.url, p.cap.slice(0, 60)].concat(S, [now])), nI++;
@@ -66,7 +69,7 @@ function cekDiscordLinks() {
 
 // Baca satu link: link pendek (vt.tiktok.com) dibuka dulu, caption dari oEmbed TikTok (gratis),
 // statistik dicoba dari halaman TikTok; kalau diblokir, statistik 0 (isi manual di dashboard).
-function postInfo_(raw, m) {
+function postInfo_(raw, m, angka) {
   let url = raw.split('?')[0];
   try {
     for (let i = 0; i < 3 && !/\/(video|photo)\/\d{15,}/.test(url); i++) {
@@ -76,6 +79,7 @@ function postInfo_(raw, m) {
   } catch (e) {}
   const mm = url.match(/tiktok\.com\/@([^/]+)\/(video|photo)\/(\d{15,})/); if (!mm) return null;
   const p = { url: 'https://www.tiktok.com/@' + mm[1] + '/' + mm[2] + '/' + mm[3], user: mm[1].toLowerCase(), foto: mm[2] === 'photo', id: mm[3], cap: '', v: 0, l: 0, c: 0, s: 0, sv: 0, t: Number(BigInt(mm[3]) / BigInt(4294967296)) };
+  if (angka) { [p.v, p.l, p.c, p.s, p.sv] = angka; return p; }
   try {
     const o = UrlFetchApp.fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent('https://www.tiktok.com/@' + mm[1] + '/video/' + mm[3]), { muteHttpExceptions: true });
     if (o.getResponseCode() === 200) p.cap = JSON.parse(o.getContentText()).title || '';
