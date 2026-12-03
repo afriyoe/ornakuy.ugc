@@ -1,4 +1,5 @@
 # Akun TikTok yang dipantau bot (satu per baris). Akun berakhiran .roblox = internal (semua postingan diambil).
+# Ubah file ini = bot langsung jalan.
 # Kreator lain = eksternal (hanya postingan yang captionnya menyebut ORNA KUY / ornakuy).
 moochinkies
 tenzcards
