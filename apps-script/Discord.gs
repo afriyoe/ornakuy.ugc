@@ -75,7 +75,7 @@ function postInfo_(raw, m) {
     }
   } catch (e) {}
   const mm = url.match(/tiktok\.com\/@([^/]+)\/(video|photo)\/(\d{15,})/); if (!mm) return null;
-  const p = { url: 'https://www.tiktok.com/@' + mm[1] + '/' + mm[2] + '/' + mm[3], user: mm[1].toLowerCase(), foto: mm[2] === 'photo', id: mm[3], cap: '', v: 0, l: 0, c: 0, s: 0, sv: 0, t: Number(BigInt(mm[3]) >> 32n) };
+  const p = { url: 'https://www.tiktok.com/@' + mm[1] + '/' + mm[2] + '/' + mm[3], user: mm[1].toLowerCase(), foto: mm[2] === 'photo', id: mm[3], cap: '', v: 0, l: 0, c: 0, s: 0, sv: 0, t: Number(BigInt(mm[3]) / BigInt(4294967296)) };
   try {
     const o = UrlFetchApp.fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent('https://www.tiktok.com/@' + mm[1] + '/video/' + mm[3]), { muteHttpExceptions: true });
     if (o.getResponseCode() === 200) p.cap = JSON.parse(o.getContentText()).title || '';
