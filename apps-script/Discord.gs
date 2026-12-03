@@ -3,6 +3,7 @@
 // Pasang:
 // 1. Project Settings (ikon ⚙) → Script properties → Add: DISCORD_BOT_TOKEN = token bot (jangan dibagikan ke siapa pun).
 // 2. Pilih fungsi pasangDiscord → Run (sekali saja, izinkan akses). Setelah itu otomatis cek tiap 10 menit.
+// Pesan dari bot notifikasi (PingSync, FreshTok, dll.) ikut dibaca.
 // Di Discord: ✅ masuk · 🔁 sudah ada · ❌ tidak menyebut ORNA KUY · ⚠️ link tidak bisa dibaca
 
 const DC_CHANNEL = '1578067240656314461';
@@ -36,7 +37,6 @@ function cekDiscordLinks() {
     let nE = 0, nI = 0;
 
     msgs.forEach(m => {
-      if (m.author && m.author.bot) return;
       const teks = [m.content || ''].concat((m.embeds || []).map(e => (e.url || '') + ' ' + (e.description || '') + ' ' + (e.title || ''))).join(' ');
       const links = [...new Set(teks.match(/https?:\/\/(?:www\.|vt\.|vm\.|m\.)?tiktok\.com\/[^\s<>)"']+/gi) || [])];
       if (!links.length) return;
