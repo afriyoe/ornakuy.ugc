@@ -3005,7 +3005,8 @@ function noteNorm(note,cat,inA,outA){ inA=+inA||0; outA=+outA||0;
   const sale=isRbxCat(cat)||(hasRbx&&/\b(?:jual|penjualan|terjual|hasil)\b/i.test(s)&&!/\bbeli\b/i.test(s)&&!outA)||(pl&&!RBX_NOTSALE.test(s)&&!outA&&(hasRbx||/\b(?:jual|penjualan|terjual|hasil)\b/i.test(s)));
   if(sale&&!/credit|kredit|gift|voucher/i.test(s)){
     if(!n&&inA>0&&isRbxCat(cat)) n=Math.round(inA/RBX_RATE);
-    if(n&&!inA&&!outA) inA=n*RBX_RATE;
+    if(!inA&&!outA){ const mm=rest.match(/(\d[\d.,]*)\s*(k|rb|ribu|jt|juta)\b/i)||rest.match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{5,})\b/); if(mm){ let v=parseFloat(mm[1].replace(/[.,](?=\d{3}\b)/g,'').replace(',','.')); const u=(mm[2]||'').toLowerCase(); if(u==='k'||u==='rb'||u==='ribu') v*=1e3; else if(u==='jt'||u==='juta') v*=1e6; if(v>=1000){ inA=Math.round(v); rest=rest.replace(mm[0],' ').replace(/\s+/g,' ').trim(); } } }
+    if(n&&!inA&&!outA) inA=n*RBX_RATE;   // hanya kalau nominal rupiah sama sekali tidak ditulis
     let rs=pl?rest.replace(new RegExp(pl.re.source,'gi'),' ').replace(/\b(?:di|via|lewat)\s*$/i,' ').replace(/\b(?:di|via|lewat)\s+(?=\S*$)/i,' '):rest;
     const ke=rs.match(/(?:^|\s)ke\s+(.+)$/i); let who=ke?ke[1].replace(/\b(?:robux|rbx|jual|penjualan|hasil|di|via|lewat)\b/gi,' ').replace(/\s+/g,' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,'').trim():'';
     const at=pl?' di '+pl.nm:'';
@@ -3293,12 +3294,13 @@ async function finEditStart(){
   finEdit=new Map(); renderFin(); TT.drawBar('finTable');
 }
 function finEditCancel(){ finEdit=null; renderFin(); TT.drawBar('finTable'); }
+function numK(v){ const m=String(v==null?'':v).trim().toLowerCase().match(/^([\d.,]+)\s*(k|rb|ribu|jt|juta)$/); if(!m) return num(v); let x=parseFloat(m[1].replace(',','.')); return Math.round(x*(/j/.test(m[2])?1e6:1e3)); }
 async function finEditSave(){
-  const ch=[...finEdit.entries()].filter(([no,e])=>{ const t=BOOK.tx[no-1]; return e.del||toDateStr(e.d)!==t[0]||String(e.cat).trim()!==t[1]||String(e.note).trim()!==t[2]||num(e.in)!==t[3]||num(e.out)!==t[4]; });
+  const ch=[...finEdit.entries()].filter(([no,e])=>{ const t=BOOK.tx[no-1]; return e.del||toDateStr(e.d)!==t[0]||String(e.cat).trim()!==t[1]||String(e.note).trim()!==t[2]||numK(e.in)!==t[3]||numK(e.out)!==t[4]; });
   if(!ch.length){ finEditCancel(); return; }
   const nDel=ch.filter(([,e])=>e.del).length, nEd=ch.length-nDel;
   if(!await confirmBox('Apakah perubahan sudah benar?',`${nEd} transaksi diubah dan ${nDel} transaksi dihapus. Cek lagi sebelum menyimpan; saldo akan dihitung ulang dan data Marketing (payment endorse) ikut berubah.`,'Simpan')) return;
-  for(const [no,e] of ch){ if(e.del){ BOOK.tx[no-1]=null; continue; } const cat=String(e.cat||'').trim(), nn=noteNorm(String(e.note||'').trim(),cat,num(e.in),num(e.out)); BOOK.tx[no-1]=[toDateStr(e.d)||'',cat,nn.note,nn.in,nn.out]; }
+  for(const [no,e] of ch){ if(e.del){ BOOK.tx[no-1]=null; continue; } const cat=String(e.cat||'').trim(), nn=noteNorm(String(e.note||'').trim(),cat,numK(e.in),numK(e.out)); BOOK.tx[no-1]=[toDateStr(e.d)||'',cat,nn.note,nn.in,nn.out]; }
   BOOK.tx=BOOK.tx.filter(Boolean); BOOK.src={...(BOOK.src||{}),at:Date.now()}; RECS.book=BOOK;
   finEdit=null; renderFin(); TT.drawBar('finTable'); await saveRecords();
 }
@@ -4348,6 +4350,7 @@ new MutationObserver(retheme).observe(document.documentElement,{attributes:true,
     }
     if((rbN||/\b(?:robux|rbx)\b/i.test(r.raw))&&/\b(?:jual|penjualan|terjual|hasil)\b/i.test(r.raw)&&!/\bbeli\b/i.test(r.raw)){ r.cat='Penjualan Robux'; r.dir='in'; }
     else if(rbN&&/\bbeli\b/i.test(r.raw)){ r.cat='Robux'; r.dir='out'; }
+    else if(rbN&&r.amount&&['Lainnya','Pemasukan Lain'].includes(r.cat)&&!/\b(?:bayar|biaya|gaji|iklan|ads|endorse)\b/i.test(r.raw)){ r.cat='Penjualan Robux'; r.dir='in'; }
     else if(rbxPlat(r.raw)&&!RBX_NOTSALE.test(r.raw)&&(rbN||['Lainnya','Pemasukan Lain'].includes(r.cat))){ r.cat='Penjualan Robux'; r.dir='in'; }
     if(r.cat==='Penjualan Robux'&&rbxPlat(r.raw)) r.cat=rbxCatFor(rbxPlat(r.raw).nm);
     if(!r.date&&r.pending) r.date=todayWIB();
@@ -5391,6 +5394,6 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='20261203225203';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<!-- ORNA_BUILD='20261203225203' -->
+<script>(function(){var B='20261204115514';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<!-- ORNA_BUILD='20261204115514' -->
 </body></html>
