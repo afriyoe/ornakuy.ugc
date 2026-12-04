@@ -3398,12 +3398,12 @@ function ornaOrderCat(j){ j=String(j||'');
 // --- deteksi dobel: catatan manual (angka dibulatkan) vs pesanan ORNA Store (angka persis)
 const isOrnaImp=n=>/^Jual Robux ke @\S+ di ORNA Store\b|\(ORNA Store\)$/i.test(String(n||''));
 const dDiff2=(a,b)=>Math.abs((Date.parse(a)-Date.parse(b))/864e5);
-// cari catatan manual yang kemungkinan sama dengan transaksi pesanan t: tanggal selisih ≤1 hari, lalu
+// cari catatan manual yang kemungkinan sama dengan transaksi pesanan t: tanggal SAMA, lalu
 // Robux: jumlah R$ sama, atau rupiah selisih < Rp1.000 (kode unik 3 digit); UGC/joki: rupiah selisih < Rp1.000
 function ornaManualMatch(t,used){
   const rb=isRbxCat(t[1]), n=rb?(rbxFind(t[2])||{}).n:0; let best=null, bs=1e9;
   for(const m of BOOK.tx){ if(!m||m===t||used.has(m)||!(m[3]>0)||m[4]>0||isOrnaImp(m[2])) continue;
-    if(dDiff2(m[0],t[0])>1) continue;
+    if(m[0]!==t[0]) continue;   // harus tanggal yang sama (tanggal mutasi = tanggal lunas)
     const mr=isRbxCat(m[1]); if(rb!==mr&&!['Lainnya','Pemasukan Lain'].includes(m[1])) continue;
     if(mr&&!/^Penjualan Robux(?: ORNAStore)?$/.test(m[1])) continue; // platform lain (VCGamers, dll.) bukan pesanan ORNA Store
     const dA=Math.abs(m[3]-t[3]), mn=mr?(rbxFind(m[2])||{}).n:0;
@@ -5394,6 +5394,6 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='20261204115514';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<!-- ORNA_BUILD='20261204115514' -->
+<script>(function(){var B='20261204223821';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/ORNA_BUILD='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<!-- ORNA_BUILD='20261204223821' -->
 </body></html>
