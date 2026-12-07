@@ -2399,6 +2399,24 @@ async function promoImport(files){ const st=$('promoSt'), say=(t,c)=>{ st.classN
     say(`✓ ${add} pesanan baru, ${upd} diperbarui${unk?` · ${unk} perlu dipilih videonya`:' · semua sudah cocok'}`,'ok'); await saveRecords();
   }catch(err){ say('Gagal: '+(err.message||err),'err'); } finally{ if(worker) worker.terminate(); } }
 document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-promoadd]')) $('promoShotIn').click(); });
+// ===== data Promosi dari HP akun utama: bot VSPhone tiap 02:00–05:00 menyimpan screenshot ke Drive "VSPhone Promosi" =====
+// dashboard mengambil set terbaru lewat Apps Script (action promoHp), membacanya dengan pembaca screenshot yang sama, lalu menandainya sudah dibaca
+var promoHpSets=null, promoHpBusy=false;
+async function promoHpPost(b){ const c=shCfg(); return (await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...b,action:'promoHp',key:c.key})})).json(); }
+function promoHpBadge(){ const b=document.querySelector('#mkTabs [data-t="ads"]'); if(!b) return; let k=b.querySelector('.hp-badge'); const n=(promoHpSets||[]).length;
+  if(n){ if(!k){ k=document.createElement('span'); k.className='tab-badge hp-badge'; k.style.background='var(--ok, #2f9e6a)'; b.appendChild(k); } k.textContent='📱'; k.title='Data Promosi baru dari HP: dibaca otomatis saat tab ini dibuka'; } else if(k) k.remove(); }
+async function promoHpRun(){ if(promoHpBusy||!SHEET_ON()||!(promoHpSets||[]).length) return; promoHpBusy=true;
+  const st=$('promoSt'), say=(t,c)=>{ if(st){ st.className='upd-st '+(c||''); st.textContent=t; } };
+  try{ const name=promoHpSets[promoHpSets.length-1]; say(`📱 Mengambil screenshot Promosi dari HP (${name.slice(0,10)} ${name.slice(11,13)}:${name.slice(13,15)})…`);
+    const j=await promoHpPost({get:name}); if(!j.ok) throw new Error(/tidak dikenal|unknown/i.test(j.error||'')?'Apps Script belum diperbarui':(j.error||'gagal'));
+    const files=(j.files||[]).map(f=>{ const b=atob(f.data), a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return new File([a],f.name,{type:f.mime||'image/jpeg'}); });
+    if(files.length) await promoImport(files);
+    for(const n of promoHpSets) await promoHpPost({done:n});   // set lama ikut ditandai: set terbaru sudah memuat semua pesanan
+    promoHpSets=[]; promoHpBadge();
+  }catch(e){ say('📱 Data Promosi dari HP gagal dibaca: '+(e.message||e),'err'); } finally{ promoHpBusy=false; } }
+(async()=>{ if(!SHEET_ON()) return; for(let i=0;i<60&&!window.SH_READY;i++) await new Promise(r=>setTimeout(r,500));
+  try{ const j=await promoHpPost({}); if(!j.ok) return; promoHpSets=j.sets||[]; }catch(e){ return; }
+  promoHpBadge(); if($('promoSec')&&$('promoSec').offsetParent!==null) promoHpRun(); })();
 // menu utama (Analisis/Marketing/Keuangan/Planning) dan sub tab tetap di atas saat halaman di-scroll
 (()=>{ const P=[]; function pin(el,topOf){ if(!el) return; const ph=document.createElement('div'); ph.style.cssText='height:0;flex-basis:100%;margin:0;padding:0'; el.parentNode.insertBefore(ph,el); P.push({el,ph,topOf,on:false}); }
   const main=$('mainnav'), isBottom=()=>main&&getComputedStyle(main).position==='fixed'&&!main.classList.contains('pinned');
@@ -2606,7 +2624,8 @@ function showMkTab(t){ if(!['dash','data','int','ads'].includes(t)) t='dash';
   document.querySelectorAll('#mkTabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   document.querySelectorAll('#view-mk [data-mt]').forEach(el=>el.hidden=el.dataset.mt!==t);
   requestAnimationFrame(()=>{ if(typeof intC!=='undefined'&&intC) intC.resize(); if(typeof intRC!=='undefined'&&intRC) intRC.resize(); if(typeof extRC!=='undefined'&&extRC) extRC.resize(); });
-  try{ localStorage.setItem('ornakuy-mktab',t); }catch(e){} }
+  try{ localStorage.setItem('ornakuy-mktab',t); }catch(e){}
+  if(t==='ads'&&typeof promoHpRun==='function') promoHpRun(); }
 $('mkTabs').addEventListener('click',e=>{ const b=e.target.closest('button[data-t]'); if(b) showMkTab(b.dataset.t); });
 (function(){ let t=null; try{ t=localStorage.getItem('ornakuy-mktab'); }catch(e){} showMkTab(t||'dash'); })();
 // paste many links at once
