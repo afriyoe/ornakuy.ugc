@@ -31,7 +31,7 @@ async function embed(u) {
 for (const u of akun) {
   const page = await ctx.newPage(), items = new Map();
   page.on('response', async r => { if (!r.url().includes('/api/post/item_list')) return; try { (await r.json()).itemList?.forEach(it => items.set(String(it.id), it)); } catch {} });
-  try {
+  if (process.env.PROFIL === '1') try {
     await page.goto('https://www.tiktok.com/@' + u, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.waitForTimeout(5000);
     for (let k = 0; k < 15; k++) { if (items.size && [...items.values()].some(it => +it.createTime < cut)) break; await page.mouse.wheel(0, 4000); await page.waitForTimeout(1500); }
@@ -49,8 +49,9 @@ for (const u of akun) {
       v: +s.playCount || 0, ...(it.embed ? {} : { l: +s.diggCount || 0, c: +s.commentCount || 0, s: +s.shareCount || 0, sv: +s.collectCount || 0 }) });
     n++;
   }
-  total += items.size; log.push(`@${u}: ${items.size} postingan terbaca (${src}), ${n} cocok`);
-  await page.close(); await new Promise(r => setTimeout(r, 2000));
+  total += items.size; log.push(`@${u}: ${items.size} postingan terbaca (${src}), ${n} cocok`); console.log(log[log.length - 1]);
+  if (total) fs.writeFileSync(FILE, JSON.stringify({ at: Date.now(), posts: [...all.values()].sort((a, b) => b.t - a.t) }));
+  await page.close(); await new Promise(r => setTimeout(r, 500));
 }
 await browser.close();
 const simpan = () => fs.writeFileSync(FILE, JSON.stringify({ at: Date.now(), posts: [...all.values()].sort((a, b) => b.t - a.t) }));
@@ -63,7 +64,7 @@ for (const p of [...all.values()].sort((a, b) => b.t - a.t)) {
   const d = await ytInfo(`https://www.tiktok.com/@${p.u}/video/${p.id}`); if (!d) { gagal++; continue; } gagal = 0;
   if (d.view_count != null) p.v = Math.max(p.v || 0, +d.view_count);
   p.l = +d.like_count || 0; p.c = +d.comment_count || 0; p.s = +d.repost_count || 0; if (d.save_count != null) p.sv = +d.save_count;
-  if (!p.cap && d.description) p.cap = String(d.description).slice(0, 80); lengkap++; if (lengkap % 5 === 0) simpan();
+  if (!p.cap && d.description) p.cap = String(d.description).slice(0, 80); lengkap++; if (lengkap % 5 === 0) { simpan(); console.log('yt-dlp lengkap', lengkap); }
 }
 log.push(`yt-dlp: ${lengkap} postingan dilengkapi like/komentar/share${gagal >= 8 ? ' (berhenti: 8 gagal berturut-turut)' : ''}`);
 console.log(log.join('\n'));
