@@ -3,6 +3,11 @@
 // statistik postingan lama diperbarui. Tanpa Apify, tanpa token.
 import { chromium } from 'playwright';
 import fs from 'fs';
+import { execFile } from 'child_process';
+// yt-dlp (gratis, seperti di Emote Maker): statistik lengkap per postingan + daftar postingan akun yang embed-nya kosong
+const ytdlp = (args) => new Promise(res => { const run = (a, retry) => execFile('python3', ['-m', 'yt_dlp', '--no-warnings', ...a], { timeout: 90000, maxBuffer: 64 << 20 }, (e, out) => { if (!e && out.trim()) return res(out); if (retry) return run(['--impersonate', 'chrome', ...a], false); res(''); }); run(args, true); });
+async function ytInfo(url) { const o = await ytdlp(['-j', '--no-playlist', url]); try { return JSON.parse(o.split('\n')[0]); } catch { return null; } }
+async function ytList(u, n) { const o = await ytdlp(['--flat-playlist', '-j', '--playlist-end', String(n), 'https://www.tiktok.com/@' + u]); return o.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(x => x && x.id); }
 const HARI = +process.env.HARI || 7, SIMPAN_HARI = 30, now = Date.now() / 1000, cut = now - HARI * 86400;
 const MENTION = /orna\s*kuy|ornakuy/i, FILE = 'tiktok-bot/postingan.json';
 const akun = fs.readFileSync('tiktok-bot/akun.txt', 'utf8').split('\n').map(s => s.replace(/#.*/, '').trim().replace(/^@/, '')).filter(Boolean);
@@ -31,6 +36,8 @@ for (const u of akun) {
     for (let k = 0; k < 15; k++) { if (items.size && [...items.values()].some(it => +it.createTime < cut)) break; await page.mouse.wheel(0, 4000); await page.waitForTimeout(1500); }
   } catch (e) { log.push(`@${u}: gagal dibuka (${String(e.message).slice(0, 60)})`); }
   let src = 'profil'; if (!items.size) { (await embed(u)).forEach(it => items.set(it.id, it)); src = 'embed'; }
+  if (!items.size) { src = 'yt-dlp'; for (const e of await ytList(u, 12)) { const d = await ytInfo(e.url || `https://www.tiktok.com/@${u}/video/${e.id}`); if (!d) continue;
+    items.set(String(d.id), { id: String(d.id), desc: d.description || d.title || '', createTime: d.timestamp || Number(BigInt(String(d.id)) >> 32n), author: { uniqueId: d.uploader || u }, imagePost: false, stats: { playCount: d.view_count, diggCount: d.like_count, commentCount: d.comment_count, shareCount: d.repost_count, collectCount: d.save_count } }); } }
   const internal = /\.roblox$/i.test(u); let n = 0;
   for (const it of items.values()) {
     const id = String(it.id), t = +it.createTime; if (t < cut) continue;
@@ -45,6 +52,16 @@ for (const u of akun) {
   await page.close(); await new Promise(r => setTimeout(r, 2000));
 }
 await browser.close();
+// lengkapi like/komentar/share/save lewat yt-dlp untuk postingan HARI terakhir yang belum lengkap
+let lengkap = 0;
+for (const p of all.values()) {
+  if (p.t < cut || p.l != null) continue;
+  const d = await ytInfo(`https://www.tiktok.com/@${p.u}/video/${p.id}`); if (!d) continue;
+  if (d.view_count != null) p.v = Math.max(p.v || 0, +d.view_count);
+  p.l = +d.like_count || 0; p.c = +d.comment_count || 0; p.s = +d.repost_count || 0; if (d.save_count != null) p.sv = +d.save_count;
+  if (!p.cap && d.description) p.cap = String(d.description).slice(0, 80); lengkap++;
+}
+log.push(`yt-dlp: ${lengkap} postingan dilengkapi like/komentar/share`);
 console.log(log.join('\n'));
 if (!total) { console.log('Tidak ada postingan terbaca sama sekali (kemungkinan diblokir TikTok). File tidak diubah.'); process.exit(1); }
 fs.writeFileSync(FILE, JSON.stringify({ at: Date.now(), posts: [...all.values()].sort((a, b) => b.t - a.t) }));
