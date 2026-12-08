@@ -1,22 +1,27 @@
 name: Tarik TikTok
+# Cron GitHub di repo gratis sering dilewati, jadi bot ini menyala ±5 jam (tarik tiap 2 jam),
+# lalu menyalakan dirinya lagi. Cron di bawah hanya cadangan kalau rantainya putus.
 on:
   schedule:
-    - cron: '17 */2 * * *'   # tiap 2 jam (embed hanya memuat 10 postingan terbaru per akun)
-  push:
-    branches: [main]
-    paths: ['tiktok-bot/akun.txt', 'tiktok-bot/tarik.mjs', '.github/workflows/tiktok-bot.yml']
+    - cron: '17 */3 * * *'
   workflow_dispatch:
     inputs:
       hari:
         description: 'Ambil postingan berapa hari terakhir'
         default: '7'
+  push:
+    branches: [main]
+    paths: ['tiktok-bot/akun.txt', 'tiktok-bot/tarik.mjs', '.github/workflows/tiktok-bot.yml']
 permissions:
   contents: write
-concurrency: tiktok-bot
+  actions: write
+concurrency:
+  group: tiktok-bot
+  cancel-in-progress: false
 jobs:
   tarik:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,12 +30,22 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q "yt-dlp[default,curl-cffi]"
       - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
-      - run: timeout -k 30 20m node tiktok-bot/tarik.mjs || echo 'bot berhenti (batas waktu) — data yang sudah terkumpul tetap disimpan'
+      - name: Tarik tiap 2 jam (±5 jam)
         env:
           HARI: ${{ github.event.inputs.hari || '7' }}
-      - name: Simpan hasil
-        if: always()
         run: |
           git config user.name "orna-bot"; git config user.email "orna-bot@users.noreply.github.com"
-          git add tiktok-bot/postingan.json
-          git diff --cached --quiet || (git commit -m "bot: data TikTok" && git pull --rebase -q && git push)
+          akhir=$((SECONDS + 5*3600))
+          while :; do
+            echo "=== tarik $(TZ=Asia/Jakarta date '+%d %b %H:%M') WIB ==="
+            timeout -k 30 20m node tiktok-bot/tarik.mjs || echo 'bot berhenti (batas waktu) — data yang terkumpul tetap disimpan'
+            git add tiktok-bot/postingan.json
+            git diff --cached --quiet || { git commit -q -m "bot: data TikTok" && git pull -q --rebase && git push -q; } || echo 'gagal push, dicoba lagi berikutnya'
+            [ $((SECONDS + 2*3600)) -gt $akhir ] && break
+            sleep 6600
+          done
+      - name: Nyalakan lagi (rantai)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tiktok-bot.yml -R ${{ github.repository }} --ref main
