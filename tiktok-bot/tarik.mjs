@@ -6,7 +6,7 @@ import fs from 'fs';
 import { execFile } from 'child_process';
 // yt-dlp (gratis, seperti di Emote Maker): statistik lengkap per postingan + daftar postingan akun yang embed-nya kosong
 const T0 = Date.now(), BATAS_YT = 12 * 60000, ytHabis = () => Date.now() - T0 > BATAS_YT + 20 * 60000;
-const ytdlp = (args) => new Promise(res => { const run = (a, retry) => execFile('python3', ['-m', 'yt_dlp', '--no-warnings', ...a], { timeout: 40000, maxBuffer: 64 << 20 }, (e, out) => { if (!e && out.trim()) return res(out); if (retry) return run(['--impersonate', 'chrome', ...a], false); res(''); }); run(args, true); });
+const ytdlp = (args) => new Promise(res => { const run = (a, retry) => execFile('timeout', ['-k', '5', '40', 'python3', '-m', 'yt_dlp', '--no-warnings', '--socket-timeout', '15', ...a], { timeout: 50000, maxBuffer: 64 << 20, killSignal: 'SIGKILL' }, (e, out) => { if (!e && out.trim()) return res(out); if (retry) return run(['--impersonate', 'chrome', ...a], false); res(''); }); run(args, true); });
 async function ytInfo(url) { const o = await ytdlp(['-j', '--no-playlist', url]); try { return JSON.parse(o.split('\n')[0]); } catch { return null; } }
 async function ytList(u, n) { const o = await ytdlp(['--flat-playlist', '-j', '--playlist-end', String(n), 'https://www.tiktok.com/@' + u]); return o.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(x => x && x.id); }
 const HARI = +process.env.HARI || 7, SIMPAN_HARI = 30, now = Date.now() / 1000, cut = now - HARI * 86400;
@@ -53,6 +53,8 @@ for (const u of akun) {
   await page.close(); await new Promise(r => setTimeout(r, 2000));
 }
 await browser.close();
+const simpan = () => fs.writeFileSync(FILE, JSON.stringify({ at: Date.now(), posts: [...all.values()].sort((a, b) => b.t - a.t) }));
+if (total) simpan();
 // lengkapi like/komentar/share/save lewat yt-dlp untuk postingan HARI terakhir yang belum lengkap
 let lengkap = 0, gagal = 0; const mulaiYt = Date.now();
 for (const p of [...all.values()].sort((a, b) => b.t - a.t)) {
@@ -61,7 +63,7 @@ for (const p of [...all.values()].sort((a, b) => b.t - a.t)) {
   const d = await ytInfo(`https://www.tiktok.com/@${p.u}/video/${p.id}`); if (!d) { gagal++; continue; } gagal = 0;
   if (d.view_count != null) p.v = Math.max(p.v || 0, +d.view_count);
   p.l = +d.like_count || 0; p.c = +d.comment_count || 0; p.s = +d.repost_count || 0; if (d.save_count != null) p.sv = +d.save_count;
-  if (!p.cap && d.description) p.cap = String(d.description).slice(0, 80); lengkap++;
+  if (!p.cap && d.description) p.cap = String(d.description).slice(0, 80); lengkap++; if (lengkap % 5 === 0) simpan();
 }
 log.push(`yt-dlp: ${lengkap} postingan dilengkapi like/komentar/share${gagal >= 8 ? ' (berhenti: 8 gagal berturut-turut)' : ''}`);
 console.log(log.join('\n'));

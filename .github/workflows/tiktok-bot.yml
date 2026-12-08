@@ -25,10 +25,11 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q "yt-dlp[default,curl-cffi]"
       - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
-      - run: node tiktok-bot/tarik.mjs
+      - run: timeout -k 30 20m node tiktok-bot/tarik.mjs || echo 'bot berhenti (batas waktu) — data yang sudah terkumpul tetap disimpan'
         env:
           HARI: ${{ github.event.inputs.hari || '7' }}
       - name: Simpan hasil
+        if: always()
         run: |
           git config user.name "orna-bot"; git config user.email "orna-bot@users.noreply.github.com"
           git add tiktok-bot/postingan.json
