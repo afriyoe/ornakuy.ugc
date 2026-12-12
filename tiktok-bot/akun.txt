@@ -1,10 +1,12 @@
 # Akun TikTok yang dipantau bot (satu per baris). Akun berakhiran .roblox = internal (semua postingan diambil).
 # Ubah file ini = bot langsung jalan.
+# Akun cadangan kreator: tulis "akunCadangan = akunUtama" supaya postingannya masuk ke jatah akun utama.
 # Kreator lain = eksternal (hanya postingan yang captionnya menyebut ORNA KUY / ornakuy).
 moochinkies
 tenzcards
 hayraniaa
 codefreenanatt
+codefreeoutft = codefreenanatt
 linlinaelins
 euforiavibes_
 harumikoutarou

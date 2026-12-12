@@ -11,7 +11,8 @@ async function ytInfo(url) { const o = await ytdlp(['-j', '--no-playlist', url])
 async function ytList(u, n) { const o = await ytdlp(['--flat-playlist', '-j', '--playlist-end', String(n), 'https://www.tiktok.com/@' + u]); return o.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(x => x && x.id); }
 const HARI = +process.env.HARI || 7, SIMPAN_HARI = 30, now = Date.now() / 1000, cut = now - HARI * 86400;
 const MENTION = /orna\s*kuy|ornakuy/i, FILE = 'tiktok-bot/postingan.json';
-const akun = fs.readFileSync('tiktok-bot/akun.txt', 'utf8').split('\n').map(s => s.replace(/#.*/, '').trim().replace(/^@/, '')).filter(Boolean);
+const akun = fs.readFileSync('tiktok-bot/akun.txt', 'utf8').split('\n').map(s => s.replace(/#.*/, '').trim().replace(/@/g, '')).filter(Boolean);
+const pemilik = {}; akun.forEach((s, i) => { const m = s.split(/\s*=\s*/); if (m[1]) { akun[i] = m[0]; pemilik[m[0].toLowerCase()] = m[1]; } });   // akun cadangan: "akunB = akunA" → dihitung milik akunA
 const lama = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : { posts: [] };
 const all = new Map(lama.posts.filter(p => p.t > now - SIMPAN_HARI * 86400).map(p => [p.id, p]));
 const browser = await chromium.launch({ args: ['--disable-blink-features=AutomationControlled'] });
@@ -45,7 +46,7 @@ for (const u of akun) {
     if (!internal && !MENTION.test(it.desc || '')) continue;
     const s = it.statsV2 || it.stats || {}, uu = it.author?.uniqueId || u, type = it.imagePost ? 'photo' : 'video';
     if (!all.has(id)) baru++;
-    all.set(id, { id, u: uu, int: internal, type, t, url: `https://www.tiktok.com/@${uu}/${type}/${id}`, cap: String(it.desc || '').slice(0, 80),
+    all.set(id, { id, u: uu, int: internal, type, t, url: `https://www.tiktok.com/@${uu}/${type}/${id}`, ...(pemilik[u.toLowerCase()] ? { own: pemilik[u.toLowerCase()] } : {}), cap: String(it.desc || '').slice(0, 80),
       v: +s.playCount || 0, ...(it.embed ? {} : { l: +s.diggCount || 0, c: +s.commentCount || 0, s: +s.shareCount || 0, sv: +s.collectCount || 0 }) });
     n++;
   }
