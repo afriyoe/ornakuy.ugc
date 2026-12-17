@@ -5235,9 +5235,37 @@ let shQueue=Promise.resolve();
 // sampai ke spreadsheet disimpan di browser (antrean) dan dikirim ulang otomatis.
 let SH_BASE=null; const UNSAVED_KEY='ornakuy-unsaved';
 const shSnap=sheets=>Object.fromEntries(Object.entries(sheets).map(([k,v])=>[k,JSON.stringify(v)]));
-function shBaseInit(){ if(SH_BASE||!SHEET_ON()||window.claude) return; try{ SH_BASE=shSnap(shBuildRecs()); }catch(e){ SH_BASE=null; } }
+function shBaseInit(){ if(SH_BASE||!SHEET_ON()||window.claude) return; try{ SH_BASE=shSnap(shBuildRecs()); BK_BASE=bkSnap(); }catch(e){ SH_BASE=null; } }
+// --- keuangan: gabung per baris (bukan timpa tab) kalau spreadsheet sudah berubah dari perangkat/proses lain ---
+let BK_BASE=null; const BK_TABS=['Transaksi','Pending','Kategori'];
+const bkKey=t=>[t[0]||'',String(t[1]||'').trim(),String(t[2]||'').trim(),Math.round(+t[3]||0),Math.round(+t[4]||0)].join('|');
+const pdJson=p=>JSON.stringify([p.d||'',p.cat||'',p.note||'',+p.in||0,+p.out||0,p.recur||'']);
+function bkSnap(){ return {tx:BOOK.tx.map(t=>t.slice()),pend:(BOOK.pending||[]).map(p=>({...p})),cats:(BOOK.cats||[]).map(c=>c.slice())}; }
+function bkCount(a){ const m=new Map(); for(const t of a){ const k=bkKey(t); m.set(k,(m.get(k)||0)+1); } return m; }
+// base = data saat dashboard dimuat, loc = data di dashboard sekarang, srv = isi spreadsheet sekarang
+function bkMerge(base,loc,srv){
+  const cb=bkCount(base.tx), cl=bkCount(loc.tx), cs=bkCount(srv.tx), want=new Map(cs), ex=new Map();
+  for(const t of loc.tx) ex.set(bkKey(t),t);
+  for(const k of new Set([...cb.keys(),...cl.keys()])){ const b=cb.get(k)||0, l=cl.get(k)||0, sv=cs.get(k)||0;
+    if(l>b) want.set(k,Math.max(sv,l)); else if(l<b) want.set(k,Math.min(sv,l)); }
+  const tx=[], used=new Map(); let add=0, rem=0;
+  for(const t of srv.tx){ const k=bkKey(t), u=used.get(k)||0; if(u<(want.get(k)||0)){ tx.push(t); used.set(k,u+1); } else rem++; }
+  for(const [k,n] of want){ let u=used.get(k)||0; while(u<n){ tx.push(ex.get(k).slice()); u++; add++; } used.set(k,u); }
+  const bp=new Map(base.pend.map(p=>[p.id,pdJson(p)])), lp=new Map(loc.pend.map(p=>[p.id,p])), pend=new Map(srv.pend.map(p=>[p.id,p]));
+  for(const [id,j] of bp) if(!lp.has(id)) pend.delete(id);
+  for(const [id,p] of lp) if(bp.get(id)!==pdJson(p)) pend.set(id,p);
+  const cats=srv.cats.slice(), cn=new Set(cats.map(c=>c[0])), bc=new Set(base.cats.map(c=>c[0])), lc=new Set(loc.cats.map(c=>c[0]));
+  for(const c of loc.cats) if(!cn.has(c[0])){ cats.push(c.slice()); cn.add(c[0]); }
+  const catsF=cats.filter(c=>!(bc.has(c[0])&&!lc.has(c[0])));
+  return {tx,pend:[...pend.values()],cats:catsF.length?catsF:cats,add,rem};
+}
+async function bkMergeFromServer(base,loc){ const j=await shCall({action:'read'}), P=shParse(j); if(!P.book) return null;
+  { const keep=BOOK.tx; BOOK.tx=P.book.tx; try{ bookNormAll(); }catch(e){} P.book.tx=BOOK.tx; BOOK.tx=keep; }   // samakan penulisan keterangan dulu supaya tidak dianggap baris berbeda
+  const m=bkMerge(base,loc,{tx:P.book.tx,pend:P.book.pending||[],cats:P.book.cats||[]}), sb=a=>a.map(bkKey).sort().join('\n');
+  bkMergeFromServer.luar=sb(P.book.tx)!==sb(base.tx)||JSON.stringify((P.book.pending||[]).map(pdJson).sort())!==JSON.stringify(base.pend.map(pdJson).sort());
+  BOOK.tx=m.tx; BOOK.pending=m.pend; BOOK.cats=m.cats; const all=shBuildRecs(), out={}; for(const k of BK_TABS) if(all[k]) out[k]=all[k]; return out; }
 function unsavedGet(){ try{ return JSON.parse(localStorage.getItem(UNSAVED_KEY)||'null'); }catch(e){ return null; } }
-function unsavedSet(sheets){ try{ if(sheets&&Object.keys(sheets).length){ const o=unsavedGet()||{sheets:{}}; Object.assign(o.sheets,sheets); o.at=Date.now(); localStorage.setItem(UNSAVED_KEY,JSON.stringify(o)); } else localStorage.removeItem(UNSAVED_KEY); }catch(e){} unsavedBar(); }
+function unsavedSet(sheets){ try{ if(sheets&&Object.keys(sheets).length){ const o=unsavedGet()||{sheets:{}}; Object.assign(o.sheets,sheets); o.at=Date.now(); if(BK_BASE&&BK_TABS.some(k=>k in sheets)){ if(!o.bkBase) o.bkBase=BK_BASE; o.bkLoc=bkSnap(); } localStorage.setItem(UNSAVED_KEY,JSON.stringify(o)); } else localStorage.removeItem(UNSAVED_KEY); }catch(e){} unsavedBar(); }
 function unsavedBar(){ let b=$('unsavedBar'); const o=unsavedGet(), n=o?Object.keys(o.sheets||{}).length:0;
   if(!n){ if(b) b.remove(); return; }
   if(!b){ b=document.createElement('div'); b.id='unsavedBar'; b.setAttribute('role','status'); document.body.appendChild(b);
@@ -5249,10 +5277,13 @@ function shPush(sheets,force){
   if(!Object.keys(ch).length){ setSaveSt('Tersimpan (tidak ada perubahan baru)','ok'); return Promise.resolve(true); }
   unsavedSet(ch); shDot('wait','Menyimpan ke spreadsheet…'); setSaveSt('Menyimpan ke spreadsheet…');
   shQueue=shQueue.then(async()=>{
-    let j=await shWrite(ch,force?0:SHC_STATE.stamp), merged=false;
-    if(j.conflict){ setSaveSt('Spreadsheet berubah dari tempat lain · menggabungkan…'); j=await shWrite(ch,0); merged=true; }   // hanya tab yang kamu ubah yang ditulis
+    let j, merged=false;
+    // keuangan selalu digabung dengan isi spreadsheet terbaru dulu (edit langsung di Google Sheets / HP lain tidak ikut tertimpa)
+    if(!force&&BK_BASE&&BK_TABS.some(k=>k in ch)){ const mm=await bkMergeFromServer(BK_BASE,bkSnap()); if(mm){ for(const k of BK_TABS) if(k in ch||k in mm) ch[k]=mm[k]; if(bkMergeFromServer.luar) merged=true; } j=await shWrite(ch,0); }
+    else j=await shWrite(ch,force?0:SHC_STATE.stamp);
+    if(j.conflict){ setSaveSt('Spreadsheet berubah dari tempat lain · menggabungkan…'); if(!force&&BK_BASE&&BK_TABS.some(k=>k in ch)){ const mm=await bkMergeFromServer(BK_BASE,bkSnap()); if(mm) for(const k of BK_TABS) if(k in ch||k in mm) ch[k]=mm[k]; } j=await shWrite(ch,0); merged=true; }   // hanya tab yang kamu ubah yang ditulis
     if(!j.ok) throw new Error(j.error||'gagal');
-    SHC_STATE.stamp=j.stamp; if(SH_BASE) for(const [k,v] of Object.entries(ch)) SH_BASE[k]=JSON.stringify(v); unsavedSet(null);
+    SHC_STATE.stamp=j.stamp; if(SH_BASE) for(const [k,v] of Object.entries(ch)) SH_BASE[k]=JSON.stringify(v); BK_BASE=bkSnap(); unsavedSet(null);
     if(merged){ await shLoad(false); shDot('ok','Tersambung · digabung'); setSaveSt('Tersimpan dan digabung dengan perubahan dari tempat lain · memuat data terbaru…','ok'); setTimeout(()=>{ if(!document.querySelector('.cmodal,dialog[open]')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) location.reload(); },1200); return true; }
     shSaveCache(); shDot('ok','Tersambung · tersimpan'); setSaveSt('Tersimpan ke spreadsheet','ok'); return true;
   }).catch(e=>{ shDot('err',String(e.message||e)); setSaveSt('Belum tersimpan ke spreadsheet: '+(e.message||e)+'. Perubahan disimpan di browser dan dikirim ulang otomatis.','err'); return false; });
@@ -5260,7 +5291,7 @@ function shPush(sheets,force){
 }
 // kirim ulang perubahan yang tertunda (saat dashboard dibuka lagi, atau tombol Simpan sekarang)
 async function shRetryUnsaved(manual){ const o=unsavedGet(); if(!o||!SHEET_ON()||window.claude) return false; const n=Object.keys(o.sheets||{}).length; if(!n){ unsavedSet(null); return false; }
-  try{ setSaveSt(`Mengirim ${n} perubahan yang tertunda…`); const j=await shWrite(o.sheets,0); if(!j.ok) throw new Error(j.error||'gagal');
+  try{ setSaveSt(`Mengirim ${n} perubahan yang tertunda…`); if(o.bkBase&&o.bkLoc){ const mm=await bkMergeFromServer(o.bkBase,o.bkLoc); if(mm) for(const k of BK_TABS) if(mm[k]) o.sheets[k]=mm[k]; } else for(const k of BK_TABS) delete o.sheets[k]; if(!Object.keys(o.sheets).length){ try{ localStorage.removeItem(UNSAVED_KEY); }catch(e){} return false; } const j=await shWrite(o.sheets,0); if(!j.ok) throw new Error(j.error||'gagal');
     try{ localStorage.removeItem(UNSAVED_KEY); }catch(e){} SHC_STATE.stamp=j.stamp; await shLoad(false); setSaveSt('✓ Perubahan tertunda sudah tersimpan · memuat data terbaru…','ok'); setTimeout(()=>location.reload(),900); return true; }
   catch(e){ unsavedBar(); if(manual) setSaveSt('Masih gagal: '+(e.message||e),'err'); return false; } }
 async function shSalesPush(S){
@@ -5453,5 +5484,5 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='1797546551372';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>(function(){var B='1797547916386';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 </body></html>
