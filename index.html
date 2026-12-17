@@ -5192,10 +5192,7 @@ function shBuildRecs(){
   out['Planning']={header:['Kunci','Isi (JSON) · ubah lewat dashboard'],text:[1],rows:[['plan',RECS.plan?JSON.stringify(RECS.plan):'']]};
   out['Pengaturan']={header:['Kunci','Nilai'],text:[0],rows:Object.entries(RECS.proj||{}).map(([k,v])=>['proj_'+k,v==null?'':v])};
   out['Rebate Item']={header:['Asset Id','Nama item','Batas rebate (R$)'],text:[0,1],rows:Object.entries(RECS.rebCap||{}).map(([id,c])=>{ const p=RAW.p.find(x=>String(x[2])===id); return [id,p?p[0]:'',c]; })};
-  out['Promosi TikTok']={header:['Kunci','Tanggal','Status','Judul','Tujuan','Biaya iklan (Rp)','Tayangan','Metrik lain','Nilai metrik','Post ID','Username','Link video','Cocok lewat','Sidik jari gambar','Diperbarui','Grup rincian','Dirinci per video','Induk','Gambar iklan','Biaya per suka & komentar'],text:[0,1,3,4,9,10,11,13,15,16,17,18],
-    rows:PROMO().map(x=>{ const p=allPosts().find(q=>q.pid===x.pid); return [x.k,x.d,x.st,x.title,x.obj,x.cost??'',x.views??'',x.m2l||'',x.m2??'',x.pid||'',p?p.u:(x.acc||''),p?p.url:'',x.how||'',x.hash||'',x.upd?wibStr(x.upd/1000):'',x.grp||'',x.split||'',x.parent||'',x.th||'',x.cpi??'']; })};
   out['Nickname TikTok']={header:['Username','Nickname'],text:[0,1],rows:Object.entries(NICK()).flatMap(([h,L])=>L.map(n=>['@'+h,n]))};
-  out['Sampul']={header:['Post ID','Sidik jari gambar'],text:[0,1],rows:Object.entries(COVER()).map(([k,v])=>[k,v])};
   out['Saldo Robux']={header:['Waktu (WIB)','Saldo / Community Funds (R$)','Pending (R$)','Rate (Rp per R$)','Catatan','Publishing Advance Rebates kumulatif (R$)','Community Revenue Payouts kumulatif (R$)'],text:[0,4],rows:RBX().map(x=>[x.t,x.s,x.p,x.rate,x.note||'',x.rb==null?'':x.rb,x.po==null?'':x.po])};
   return out;
 }
@@ -5208,14 +5205,14 @@ function shParse(j){
   if(Array.isArray(S['Pengaturan'])){ out.proj={}; S['Pengaturan'].slice(1).forEach(r=>{ const k=String(r[0]||''); if(k.startsWith('proj_')) out.proj[k.slice(5)]=r[1]===''?null:r[1]; }); }
   if(Array.isArray(S['Rebate Item'])){ out.rebCap={}; S['Rebate Item'].slice(1).forEach(r=>{ const id=String(r[0]||'').trim(), c=money(r[2]); if(id&&c) out.rebCap[id]=c; }); }
   if(Array.isArray(S['Saldo Robux'])) out.robux=S['Saldo Robux'].slice(1).map(r=>({t:String(r[0]||'').replace('T',' ').slice(0,16),s:money(r[1]),p:money(r[2]),rate:money(r[3])||125,note:String(r[4]||''),rb:r[5]===''||r[5]==null?null:money(r[5]),po:r[6]===''||r[6]==null?null:Math.abs(money(r[6]))})).filter(x=>/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(x.t));
-  if(Array.isArray(S['Promosi TikTok'])) out.promo=S['Promosi TikTok'].slice(1).filter(r=>r[0]).map(r=>({k:String(r[0]),d:String(r[1]||'').slice(0,10),st:String(r[2]||''),title:String(r[3]||''),obj:String(r[4]||''),cost:r[5]===''?null:money(r[5]),views:r[6]===''?null:money(r[6]),m2l:String(r[7]||''),m2:r[8]===''?null:money(r[8]),pid:String(r[9]||''),acc:String(r[10]||''),how:String(r[12]||''),hash:String(r[13]||''),upd:wibParse(r[14])||Date.now(),grp:String(r[15]||''),split:String(r[16]||''),parent:String(r[17]||''),th:/^data:image/.test(String(r[18]||''))?String(r[18]):'',cpi:r[19]===''||r[19]==null?null:money(r[19])}));
+  if(false&&Array.isArray(S['Promosi TikTok'])) out.promo=S['Promosi TikTok'].slice(1).filter(r=>r[0]).map(r=>({k:String(r[0]),d:String(r[1]||'').slice(0,10),st:String(r[2]||''),title:String(r[3]||''),obj:String(r[4]||''),cost:r[5]===''?null:money(r[5]),views:r[6]===''?null:money(r[6]),m2l:String(r[7]||''),m2:r[8]===''?null:money(r[8]),pid:String(r[9]||''),acc:String(r[10]||''),how:String(r[12]||''),hash:String(r[13]||''),upd:wibParse(r[14])||Date.now(),grp:String(r[15]||''),split:String(r[16]||''),parent:String(r[17]||''),th:/^data:image/.test(String(r[18]||''))?String(r[18]):'',cpi:r[19]===''||r[19]==null?null:money(r[19])}));
   if(Array.isArray(S['Nickname TikTok'])){ out.nick={}; S['Nickname TikTok'].slice(1).forEach(r=>{ const h=handleKey(r[0]), n=String(r[1]||'').trim(); if(h&&n){ (out.nick[h]=out.nick[h]||[]); if(!out.nick[h].some(x=>normN(x)===normN(n))) out.nick[h].push(n); } }); }
   if(Array.isArray(S['Tiktok Ads'])&&S['Tiktok Ads'].length>1){ const h=S['Tiktok Ads'][0].map(x=>String(x||'').trim()), ix=k=>h.indexOf(k), day={};
     const K=[['spend','c'],['impressions','i'],['reach','r'],['video_views','v'],['video_play_actions','v'],['likes','l'],['comments','cm'],['shares','sh'],['favorites','sv'],['follows','f'],['clicks','ck'],['video_watched_2s','w2'],['video_watched_6s','w6']];
     S['Tiktok Ads'].slice(1).forEach(r=>{ const d=String(r[ix('date')]||'').slice(0,10); if(!/^\d{4}-\d\d-\d\d$/.test(d)) return; const o=day[d]||(day[d]={d,n:0}); o.n++;
       K.forEach(([k,a])=>{ const i=ix(k); if(i>=0&&r[i]!==''&&r[i]!=null){ o[a]=(o[a]||0)+(+r[i]||0); o['has_'+a]=1; } }); });
     out.adsW=Object.values(day).sort((a,b)=>a.d.localeCompare(b.d)); }
-  if(Array.isArray(S['Sampul'])){ out.cover={}; S['Sampul'].slice(1).forEach(r=>{ if(r[0]&&r[1]) out.cover[String(r[0])]=String(r[1]); }); }
+  if(false&&Array.isArray(S['Sampul'])){ out.cover={}; S['Sampul'].slice(1).forEach(r=>{ if(r[0]&&r[1]) out.cover[String(r[0])]=String(r[1]); }); }
   if(Array.isArray(S['Planning'])){ const row=S['Planning'].slice(1).find(r=>r[0]==='plan'); if(row){ try{ out.plan=row[1]?JSON.parse(row[1]):null; }catch(e){} } }
   out.empty=!out.book&&!out.mk; return out;
 }
@@ -5271,9 +5268,9 @@ async function shSalesLoad(){ const j=await shCall({action:'sales'}); j.saved=(j
 async function shLoad(reload){
   const j=await shCall({action:'read'}), P=shParse(j);
   if(P.empty) return {empty:true};
-  const recs={v:1,updatedAt:j.stamp||Date.now(),mk:P.mk||RECS.mk,fin:[],int:P.int||RECS.int,plan:'plan' in P?P.plan:RECS.plan,robux:P.robux||RECS.robux||[],rebCap:P.rebCap||RECS.rebCap||{},promo:P.promo||RECS.promo||[],adsW:P.adsW||RECS.adsW||[],cover:P.cover||RECS.cover||{},nick:P.nick||RECS.nick||{},proj:P.proj||RECS.proj||{},media:RECS.media,book:P.book||BOOK};
+  const recs={v:1,updatedAt:j.stamp||Date.now(),mk:P.mk||RECS.mk,fin:[],int:P.int||RECS.int,plan:'plan' in P?P.plan:RECS.plan,robux:P.robux||RECS.robux||[],rebCap:P.rebCap||RECS.rebCap||{},promo:[],adsW:P.adsW||RECS.adsW||[],cover:{},nick:P.nick||RECS.nick||{},proj:P.proj||RECS.proj||{},media:RECS.media,book:P.book||BOOK};
   SHC_STATE.stamp=j.stamp||0;
-  localStorage.setItem('ornakuy-sheet-cache',JSON.stringify({...shCacheGet(),stamp:SHC_STATE.stamp,recs}));
+  try{ lsFree(); }catch(e){} try{ localStorage.setItem('ornakuy-sheet-cache',JSON.stringify({...shCacheGet(),stamp:SHC_STATE.stamp,recs})); }catch(e){ try{ localStorage.removeItem('ornakuy-sheet-cache'); localStorage.setItem('ornakuy-sheet-cache',JSON.stringify({stamp:SHC_STATE.stamp,recs})); }catch(e2){ throw new Error('Penyimpanan browser penuh'); } }
   if(reload) location.reload(); return {ok:true,err:P.err};
 }
 // Bot GitHub (tiktok-bot/postingan.json, diperbarui otomatis beberapa kali sehari): postingan baru ditambahkan, statistik lama diperbarui
@@ -5451,5 +5448,5 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='1797545388';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>(function(){var B='1797545866';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 </body></html>
