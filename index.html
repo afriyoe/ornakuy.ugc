@@ -1870,7 +1870,7 @@ const er = p => p.v ? (p.l+p.c+p.s+p.sv)/p.v : 0;
 const normUser = u => { u=String(u||'').trim(); return u ? (u.startsWith('@')?u:'@'+u) : ''; };
 function renderMk(){
   const safe=(f,n)=>{ try{ f(); }catch(e){ console.error('render '+n,e); } };   // satu bagian error tidak menghentikan bagian lain
-  safe(renderEndorse,'endorse'); safe(renderRoi,'roi'); safe(renderAdsW,'adsW'); safe(renderAdsTab,'ads'); safe(renderInternal,'internal'); safe(renderExt,'ext');
+  safe(renderEndorse,'endorse'); safe(()=>{ try{ renderSavePlan(); }catch(e){ const el=$('savePlan'); if(el) el.textContent='Proyeksi save gagal dihitung: '+(e.message||e); throw e; } },'savePlan'); safe(renderRoi,'roi'); safe(renderAdsW,'adsW'); safe(renderAdsTab,'ads'); safe(renderInternal,'internal'); safe(renderExt,'ext');
   const users=[...new Set(RECS.mk.map(p=>p.u))].sort((a,b)=>a.localeCompare(b));
   const sel=$('mkUser'), cur=sel.value;
   sel.innerHTML='<option value="">Semua akun</option>'+users.map(u=>`<option value="${esc(u)}">${esc(u)}</option>`).join('');
@@ -2120,7 +2120,7 @@ function renderSavePlan(){ const el=$('savePlan'); if(!el) return; const from=ad
   const r=S/V, pace=S/3*30, gap=Math.max(0,SAVE_TARGET-pace), xv=r?gap/r:0, ads=C/3*30, add=xv*cpv, totV=V/3*30+xv, k=(l,v)=>`<span>${l} <b>${v}</b></span>`;
   el.innerHTML=[`🎯 Target <b class="hl">${fmt(SAVE_TARGET)} save/bln</b>`, k('Laju 3 hari',fmt(pace)+' save/bln ('+Math.round(pace/SAVE_TARGET*100)+'%)'), k('Save rate',(r*100).toFixed(1).replace('.',',')+'%'),
     gap?k('Kurang',fmt(gap)+' save = +'+fmt(xv)+' view'):k('Status','<span class="hl">sudah di atas target</span>'),
-    k('Budget iklan/bln',cpv?Rp(ads+add)+' (≈'+Rp((ads+add)/30)+'/hari)':'– (data iklan belum ada)'), k('Biaya/view',cpv?Rp(cpv).replace(/^Rp/,'Rp'):'–'), k('Total view/bln',fmt(totV)), `<span class="muted">${fmt(n)} postingan · iklan ${W.length} hari</span>`].join('<span class="muted">·</span>'); }
+    k('Iklan 3 hari',cpv?Rp(C)+' → '+fmt(IM)+' view':'–'), k('Budget iklan/bln',cpv?Rp(ads+add)+' (≈'+Rp((ads+add)/30)+'/hari)':'– (data iklan belum ada)'), k('Biaya/view',cpv?Rp(cpv).replace(/^Rp/,'Rp'):'–'), k('Total view/bln',fmt(totV)), `<span class="muted">${fmt(n)} postingan · iklan ${W.length} hari</span>`].join('<span class="muted">·</span>'); }
 function allPosts(){ const out=[]; for(const p of RECS.mk||[]){ const pid=pidOfUrl(p.url); if(pid) out.push({pid,u:p.u,d:p.d,url:p.url,type:/\/photo\//.test(p.url||'')?'Foto slide':'Video',ext:true,v:p.v||0,cap:''}); }
   for(const p of (INT().posts||[])){ const pid=pidOfUrl(p.url)||String(p.id); out.push({pid,u:'@'+p.acc,d:wibStr(p.t).slice(0,10),url:p.url,type:p.type==='video'?'Video':'Foto slide',ext:false,v:p.v||0,cap:String(p.cap||'')}); }
   return out; }
@@ -5451,5 +5451,5 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='1797544929';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>(function(){var B='1797545264';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 </body></html>
