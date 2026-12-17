@@ -414,7 +414,7 @@ a.ulink:hover{text-decoration:underline}
   dialog.post-dlg{width:calc(100vw - 16px);max-height:calc(100vh - 16px);padding:12px}
   .pv-media{max-height:60vh}
 }
-.save-plan{display:flex;gap:14px;align-items:center;white-space:nowrap;overflow-x:auto;margin:8px 0 0;padding:8px 12px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:8px;font-size:12px;color:var(--muted,#a9a1b8)}.save-plan b{color:var(--fg,#fff);font-weight:600}.save-plan .hl{color:#ff5cab}
+.save-plan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 16px;align-items:center;margin:8px 0 0;padding:8px 12px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:8px;font-size:12px;color:var(--muted,#a9a1b8)}.save-plan b{color:var(--fg,#fff);font-weight:600}.save-plan .hl{color:#ff5cab}
 .goal-ov{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:radial-gradient(120% 90% at 50% 0%,#2a0f22 0%,#0d0b12 60%);overflow:auto}
 .goal-card{width:min(720px,100%);display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;color:#f6f2fb}
 .goal-kick{font:700 13px/1 var(--mono);letter-spacing:.32em;text-transform:uppercase;color:#ff5cab}
@@ -966,7 +966,7 @@ table.roi-sub{width:100%;margin-top:8px} table.roi-sub th{font-size:10px} table.
     <section data-mt="ads" id="adsWSec">
       <div class="sec-head"><div><div class="eyebrow">Otomatis dari TikTok Ads Manager (Windsor) · ditarik tiap 6 jam</div><h2>Iklan TikTok per hari</h2>
         <p>Biaya dan hasil semua iklan per hari, ditarik otomatis dari akun iklan TikTok ke tab "Tiktok Ads" di spreadsheet. Data hari ini dan kemarin biasanya baru lengkap beberapa jam kemudian.</p></div>
-        <div class="controls"><select class="sel" id="adsWDays" aria-label="Rentang hari"><option value="7">7 hari</option><option value="14" selected>14 hari</option><option value="30">30 hari</option></select></div></div>
+        <div class="controls"><select class="sel" id="adsWDays" aria-label="Rentang hari"><option value="7">7 hari</option><option value="14" selected>14 hari</option><option value="30">30 hari</option><option value="60">60 hari</option><option value="9999">Semua</option></select></div></div>
       <div class="kpis rbx-kpis" id="adsWKpis"></div>
       <div class="panel"><div class="tbl-wrap" style="margin-top:0;border-top:0"><table id="adsWTable"></table></div></div>
     </section>
@@ -2117,10 +2117,10 @@ function renderSavePlan(){ const el=$('savePlan'); if(!el) return; const from=ad
   for(const p of (INT().posts||[])) if(wibStr(p.t).slice(0,10)>=from){ V+=+p.v||0; S+=+p.sv||0; n++; }
   const W=((RECS&&RECS.adsW)||[]).slice(-3), C=W.reduce((t,x)=>t+(x.c||0),0), PV=W.reduce((t,x)=>t+(x.v||0),0), IM=W.reduce((t,x)=>t+(x.i||0),0), cpv=C&&IM?C/IM:0;   // pakai tayangan: data putar video dari Windsor hanya terisi sebagian
   if(!V){ el.innerHTML='🎯 Target <b>'+fmt(SAVE_TARGET)+' save/bulan</b> · belum ada postingan dengan views dalam 3 hari terakhir'; return; }
-  const r=S/V, pace=S/3*30, gap=Math.max(0,SAVE_TARGET-pace), xv=r?gap/r:0, ads=C/3*30, add=xv*cpv, totV=V/3*30+xv, k=(l,v)=>`<span>${l} <b>${v}</b></span>`;
-  el.innerHTML=[`🎯 Target <b class="hl">${fmt(SAVE_TARGET)} save/bln</b>`, k('Laju 3 hari',fmt(pace)+' save/bln ('+Math.round(pace/SAVE_TARGET*100)+'%)'), k('Save rate',(r*100).toFixed(1).replace('.',',')+'%'),
+  const r=S/V, pace=S/3*30, gap=Math.max(0,SAVE_TARGET-pace), xv=r?gap/r:0, ads=C/3*30, add=xv*cpv, totV=V/3*30+xv, k=(l,v)=>`<span>${l}<br><b>${v}</b></span>`;
+  el.title=`Dari ${fmt(n)} postingan yang tayang 3 hari terakhir dan iklan ${W.length} hari terakhir. Asumsi: penonton dari iklan menyimpan video dengan rasio save yang sama.`; el.innerHTML=[`<span>🎯 Target<br><b class="hl">${fmt(SAVE_TARGET)} save/bln</b></span>`, k('Laju 3 hari',fmt(pace)+' save/bln ('+Math.round(pace/SAVE_TARGET*100)+'%)'), k('Save rate',(r*100).toFixed(1).replace('.',',')+'%'),
     gap?k('Kurang',fmt(gap)+' save = +'+fmt(xv)+' view'):k('Status','<span class="hl">sudah di atas target</span>'),
-    k('Iklan 3 hari',cpv?Rp(C)+' → '+fmt(IM)+' view':'–'), k('Budget iklan/bln',cpv?Rp(ads+add)+' (≈'+Rp((ads+add)/30)+'/hari)':'– (data iklan belum ada)'), k('Biaya/view',cpv?Rp(cpv).replace(/^Rp/,'Rp'):'–'), k('Total view/bln',fmt(totV)), `<span class="muted">${fmt(n)} postingan · iklan ${W.length} hari</span>`].join('<span class="muted">·</span>'); }
+    k('Iklan 3 hari',cpv?Rp(C)+' → '+fmt(IM)+' view':'–'), k('Budget iklan/bln',cpv?Rp(ads+add)+' (≈'+Rp((ads+add)/30)+'/hari)':'– (data iklan belum ada)'), k('Biaya/view',cpv?Rp(cpv).replace(/^Rp/,'Rp'):'–'), k('Total view/bln',fmt(totV))].join(''); }
 function allPosts(){ const out=[]; for(const p of RECS.mk||[]){ const pid=pidOfUrl(p.url); if(pid) out.push({pid,u:p.u,d:p.d,url:p.url,type:/\/photo\//.test(p.url||'')?'Foto slide':'Video',ext:true,v:p.v||0,cap:''}); }
   for(const p of (INT().posts||[])){ const pid=pidOfUrl(p.url)||String(p.id); out.push({pid,u:'@'+p.acc,d:wibStr(p.t).slice(0,10),url:p.url,type:p.type==='video'?'Video':'Foto slide',ext:false,v:p.v||0,cap:String(p.cap||'')}); }
   return out; }
@@ -2529,8 +2529,8 @@ function renderAdsW(){ if(!$('adsWTable')) return; const A=(RECS&&RECS.adsW)||[]
   if(!A.length){ $('adsWKpis').innerHTML=''; $('adsWTable').innerHTML='<tbody><tr class="emptyrow"><td>Belum ada data dari tab "Tiktok Ads". Data masuk otomatis dari Windsor tiap 6 jam; muat ulang dashboard setelah sinkron berikutnya.</td></tr></tbody>'; return; }
   const n=+(($('adsWDays')||{}).value||14), L=A.slice(-n), sum=k=>L.reduce((t,x)=>t+(+x[k]||0),0), has=k=>L.some(x=>x['has_'+k]), c=sum('c'), im=sum('i'), last=A[A.length-1].d;
   const cell=(x,k)=>x['has_'+k]?fmt(Math.round(x[k]||0)):'<span class="muted">–</span>';
-  $('adsWKpis').innerHTML=[['Biaya '+n+' hari',Rp(c),'rata-rata '+Rp(Math.round(c/Math.max(1,L.length)))+'/hari'],['Tayangan',fmt(im),'CPM '+(im?Rp(Math.round(c/im*1000)):'–')+' per 1.000'],['View video',has('v')?fmt(sum('v')):'–','nonton 6 detik '+fmt(sum('w6'))],
-    ['Like · komen',fmt(sum('l'))+' · '+fmt(sum('cm')),'share '+fmt(sum('sh'))+(has('sv')?' · save '+fmt(sum('sv')):'')],['Follow baru',fmt(sum('f')),(sum('f')?Rp(Math.round(c/sum('f')))+' per follow':'–')],['Data terakhir',dLabelY(last),'sinkron Windsor tiap 6 jam']]
+  $('adsWKpis').innerHTML=[['Biaya '+(n>=9999?'semua hari':n+' hari'),Rp(c),'rata-rata '+Rp(Math.round(c/Math.max(1,L.length)))+'/hari · '+fmt(L.length)+' hari'],['Tayangan',fmt(im),'jangkauan '+fmt(sum('r'))],['View video',has('v')?fmt(sum('v')):'–','putar video dari iklan'],['Nonton 6 detik',fmt(sum('w6')),'nonton 2 detik '+fmt(sum('w2'))],
+    ['Like · komen · share',fmt(sum('l'))+' · '+fmt(sum('cm'))+' · '+fmt(sum('sh')),(has('sv')?'save '+fmt(sum('sv')):'save tidak tersedia dari iklan')],['Follow baru',fmt(sum('f')),(sum('f')?Rp(Math.round(c/sum('f')))+' per follow':'–')],['CPM rata-rata',im?Rp(Math.round(c/im*1000)):'–','biaya per 1.000 tayangan'],['Data terakhir',dLabelY(last),'sejak '+dLabelY(L[0].d)+' · sinkron tiap 6 jam']]
     .map(k=>`<div class="kpi"><span class="eyebrow">${k[0]}</span><span class="v">${k[1]}</span><span class="s">${k[2]}</span></div>`).join('');
   $('adsWTable').innerHTML=`<thead><tr><th style="text-align:left">Tanggal</th><th>Biaya</th><th>Tayangan</th><th>Jangkauan</th><th>View</th><th>Nonton 6 dtk</th><th>Like</th><th>Komen</th><th>Share</th><th>Save</th><th>Follow</th><th>CPM</th></tr></thead><tbody>`+
     L.slice().reverse().map(x=>`<tr><td class="txt" style="text-align:left">${dLabelY(x.d)}</td><td><b>${Rp(Math.round(x.c||0))}</b></td><td>${cell(x,'i')}</td><td>${cell(x,'r')}</td><td>${cell(x,'v')}</td><td>${cell(x,'w6')}</td><td>${cell(x,'l')}</td><td>${cell(x,'cm')}</td><td>${cell(x,'sh')}</td><td>${cell(x,'sv')}</td><td>${cell(x,'f')}</td><td>${x.i?Rp(Math.round((x.c||0)/x.i*1000)):'–'}</td></tr>`).join('')+
@@ -5449,5 +5449,5 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='1797546098';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>(function(){var B='1797546328';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 </body></html>
