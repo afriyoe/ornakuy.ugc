@@ -5205,7 +5205,7 @@ function shBuildRecs(){
 function shParse(j){
   const S=j.sheets||{}, has=n=>Array.isArray(S[n])&&S[n].length>1, out={};
   if(has('Transaksi')){ try{ out.book=sheetsToBook(S,'Google Sheets','sheet'); out.book.src.at=j.stamp||Date.now();
-      out.book.pending=(S['Pending']||[]).slice(1).map(r=>({id:String(r[0]||'')||uid(),d:toDateStr(r[1]),cat:String(r[2]||''),note:String(r[3]||''),in:money(r[4]),out:money(r[5]),recur:/ya|bulan/i.test(String(r[6]||''))?'bulanan':'',created:Date.now()})).filter(p=>p.d&&(p.in||p.out));
+      out.book.pending=(S['Pending']||[]).slice(1).map(r=>({id:String(r[0]||'')||uid(),d:toDateStr(r[1]),cat:String(r[2]||''),note:String(r[3]||''),in:money(r[4]),out:money(r[5]),recur:/ya|bulan/i.test(String(r[6]||''))?'bulanan':'',created:Date.now()})).filter(p=>p.d&&(p.in||p.out||p.note));   // pending tanpa nominal tetap dipertahankan (jangan hilang saat dimuat ulang)
     }catch(e){ out.err='Tab Transaksi: '+(e.message||e); } }
   const mk=sheetsToMarketing(S); if(mk.mk) out.mk=mk.mk; if(mk.int) out.int=mk.int;
   if(Array.isArray(S['Pengaturan'])){ out.proj={}; S['Pengaturan'].slice(1).forEach(r=>{ const k=String(r[0]||''); if(k.startsWith('proj_')) out.proj[k.slice(5)]=r[1]===''?null:r[1]; }); }
@@ -5485,5 +5485,5 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='1797548210253';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>(function(){var B='1797548264926';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 </body></html>
