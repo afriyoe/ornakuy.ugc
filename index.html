@@ -3345,9 +3345,9 @@ $('finTable').addEventListener('click',e=>{ const b=e.target.closest('.fe-delbtn
 async function finEditStart(){
   if(!BOOK.tx.length) return;
   if(!await confirmBox('Yakin ingin mengedit semua transaksi?','Semua baris di tabel Semua transaksi bisa diubah atau dihapus. Perubahan baru tersimpan setelah kamu klik "Simpan perubahan".','Yakin')) return;
-  finEdit=new Map(); renderFin(); TT.drawBar('finTable');
+  finEdit=new Map(); renderFin(); TT.drawBar('finTable'); TT.refresh($('finTable'));
 }
-function finEditCancel(){ finEdit=null; renderFin(); TT.drawBar('finTable'); }
+function finEditCancel(){ finEdit=null; renderFin(); TT.drawBar('finTable'); TT.refresh($('finTable')); }
 function numK(v){ const m=String(v==null?'':v).trim().toLowerCase().match(/^([\d.,]+)\s*(k|rb|ribu|jt|juta)$/); if(!m) return num(v); let x=parseFloat(m[1].replace(',','.')); return Math.round(x*(/j/.test(m[2])?1e6:1e3)); }
 async function finEditSave(){
   const ch=[...finEdit.entries()].filter(([no,e])=>{ const t=BOOK.tx[no-1]; return e.del||toDateStr(e.d)!==t[0]||String(e.cat).trim()!==t[1]||String(e.note).trim()!==t[2]||numK(e.in)!==t[3]||numK(e.out)!==t[4]; });
@@ -3356,7 +3356,7 @@ async function finEditSave(){
   if(!await confirmBox('Apakah perubahan sudah benar?',`${nEd} transaksi diubah dan ${nDel} transaksi dihapus. Cek lagi sebelum menyimpan; saldo akan dihitung ulang dan data Marketing (payment endorse) ikut berubah.`,'Simpan')) return;
   for(const [no,e] of ch){ if(e.del){ BOOK.tx[no-1]=null; continue; } const cat=String(e.cat||'').trim(), nn=noteNorm(String(e.note||'').trim(),cat,numK(e.in),numK(e.out)); BOOK.tx[no-1]=[toDateStr(e.d)||'',cat,nn.note,nn.in,nn.out]; }
   BOOK.tx=BOOK.tx.filter(Boolean); BOOK.src={...(BOOK.src||{}),at:Date.now()}; RECS.book=BOOK;
-  finEdit=null; renderFin(); TT.drawBar('finTable'); await saveRecords();
+  finEdit=null; renderFin(); TT.drawBar('finTable'); TT.refresh($('finTable')); await saveRecords();
 }
 
 const finPick=(sel,attr,key)=>{ const go=e=>{ const r=e.target.closest('.click'); if(!r) return; const v=r.dataset[attr]; finSel[key]=finSel[key]===v?'':v; renderFin(); };
@@ -4224,8 +4224,12 @@ const FILTER_TABLES=['bepTable','endTable','intAccTable','intTable','mkTable','m
 const TT=(function(){
   const MON={jan:1,feb:2,mar:3,apr:4,mei:5,may:5,jun:6,jul:7,agu:8,aug:8,sep:9,okt:10,oct:10,nov:11,des:12,dec:12,januari:1,februari:2,maret:3,april:4,juni:6,juli:7,agustus:8,september:9,oktober:10,november:11,desember:12};
   const sortSt=new WeakMap(), filt={}, srch={}; let busy=false;
+  // teks baris untuk pencarian; di mode edit isinya ada di kotak input, jadi nilainya ikut dibaca (tanggal juga versi "18 Des 2026")
+  const inVal=i=>i.type==='date'&&i.value?i.value+' '+(typeof dLabelY==='function'?dLabelY(i.value):''):(i.value||'');
+  const rowTxt=row=>(row.textContent+' '+[...row.querySelectorAll('input,select,textarea')].map(inVal).join(' ')).toLowerCase().replace(/\s+/g,' ');
   function key(cell){
-    const t=(cell?cell.innerText:'').trim();
+    const inp=cell&&cell.querySelector&&cell.querySelector('input,select,textarea');
+    const t=(inp?(inp.type==='date'&&inp.value&&typeof dLabelY==='function'?dLabelY(inp.value):inp.value||''):(cell?cell.innerText:'')).trim();
     if(!t||/^[–-]$/.test(t)) return {n:-Infinity,t:''};
     let d=t.match(/^(\d{1,2})\s+([A-Za-z]+)(?:\s+(\d{4}))?/);
     if(d&&MON[d[2].toLowerCase()]){ const hm=t.match(/(\d{2})[:.](\d{2})/); return {n:(+(d[3]||2026))*10000+MON[d[2].toLowerCase()]*100+(+d[1])+(hm?(+hm[1]*60+ +hm[2])/10000:0),t,date:1}; }
@@ -4263,7 +4267,7 @@ const TT=(function(){
     let shown=0; U.forEach(u=>{ const ok=F.every(f=>{ const th=thBy(table,f.col); if(!th) return true; const k=key(cellAt(u.row,colIndex(th)));
         if(f.op==='has') return (k.t||'').toLowerCase().includes(String(f.v).toLowerCase());
         const v=numIn(f.v); if(isNaN(v)||k.n===null||k.n===-Infinity) return false;
-        return f.op==='>='?k.n>=v:f.op==='<='?k.n<=v:f.op==='>'?k.n>v:f.op==='<'?k.n<v:k.n===v; })&&(!Q.length||(t=>Q.every(w=>t.includes(w)))(u.row.textContent.toLowerCase().replace(/\s+/g,' ')));
+        return f.op==='>='?k.n>=v:f.op==='<='?k.n<=v:f.op==='>'?k.n>v:f.op==='<'?k.n<v:k.n===v; })&&(!Q.length||(t=>Q.every(w=>t.includes(w)))(rowTxt(u.row)));
       u.el.hidden=!ok; if(ok) shown++;
       if(u.el.tagName==='TR'){ let n=u.el.nextElementSibling; while(n&&n.classList.contains('end-sub')){ n.hidden=!ok||(n.classList.contains('roi-det')&&!u.el.classList.contains('open')); n=n.nextElementSibling; } } });
     const bar=document.querySelector(`.tfilter[data-for="${table.id}"]`);
@@ -5482,5 +5486,5 @@ $('shBtn').addEventListener('click',shModal);
 })();
 
 </script>
-<script>(function(){var B='1797548467935';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>(function(){var B='1797834625630';function chk(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var B='(\d+)'/);if(!m||m[1]===B)return;if(location.search.indexOf("v="+m[1])>=0)return;var d=document.createElement("div");d.textContent="Versi baru dashboard tersedia · memuat ulang…";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#e8579b;color:#fff;padding:10px 16px;font:600 14px system-ui;text-align:center";document.body.appendChild(d);setTimeout(function(){location.replace(location.pathname+"?v="+m[1]+location.hash)},700)}).catch(function(){})}window.ORNA_BUILD=B;setTimeout(chk,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 </body></html>
